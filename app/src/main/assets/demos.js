@@ -81,10 +81,43 @@
   const movement = root.ExerciseMovement || require('./movement.js');
   for (const ex of library.additions) {
     const front = movement.frontView(ex);
-    exercises[ex.id] = ['library', ex.gear, front ? 90 : 0, 0, L.t('Pozycja wyjściowa'), L.t('Pozycja końcowa'), ex];
+    exercises[ex.id] = [
+      'library',
+      ex.gear,
+      front ? 90 : 0,
+      0,
+      L.t('Pozycja wyjściowa'),
+      L.t('Pozycja końcowa'),
+      ex
+    ];
+    if (ex.family === 'fly' && (ex.gear === 'cable' || ex.gear === 'band')) {
+      exercises[ex.id] = [
+        'fly',
+        ex.gear === 'cable' ? 'fly-cable' : 'fly-band',
+        47,
+        12,
+        L.t('Pozycja wyjściowa'),
+        L.t('Pozycja końcowa'),
+        ex
+      ];
+    }
   }
-  exercises['atlas-face-pull'] = ['face','face-rope',-34,13,L.t('Pozycja wyjściowa'),L.t('Pozycja końcowa')];
-  exercises['atlas-reverse-curl'] = ['curl','reverse-bar',66,9,L.t('Sztanga przy udach'),L.t('Sztanga przed klatką')];
+  exercises['atlas-face-pull'] = [
+    'face',
+    'face-rope',
+    -34,
+    13,
+    L.t('Pozycja wyjściowa'),
+    L.t('Pozycja końcowa')
+  ];
+  exercises['atlas-reverse-curl'] = [
+    'curl',
+    'reverse-bar',
+    66,
+    9,
+    L.t('Sztanga przy udach'),
+    L.t('Sztanga przed klatką')
+  ];
   const ids = Object.freeze(Object.keys(exercises));
   const hasKey = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
   const radians = (d) => (d * Math.PI) / 180,
@@ -108,9 +141,14 @@
     const delta = sub(end, start),
       distance = length(delta),
       axis = unit(delta);
-    const d = Math.min(first + second - 0.01, Math.max(0.1, distance));
+    const d = Math.min(first + second, Math.max(Math.abs(first - second) + 0.001, distance));
     const along = (first * first - second * second + d * d) / (2 * d);
-    const ortho = unit(sub(hint, mul(axis, dot(hint, axis))));
+    let plane = sub(hint, mul(axis, dot(hint, axis)));
+    if (length(plane) < 0.0001) {
+      const basis = Math.abs(axis[2]) < 0.8 ? [0, 0, 1] : [0, 1, 0];
+      plane = sub(basis, mul(axis, dot(basis, axis)));
+    }
+    const ortho = unit(plane);
     return add(
       add(start, mul(axis, along)),
       mul(ortho, Math.sqrt(Math.max(0, first * first - along * along)))
@@ -151,7 +189,7 @@
       hip = [0, 51, 0];
       lean = -90;
     }
-    if (gear === 'fly-cable') lean = 11;
+    if (gear === 'fly-cable' || gear === 'fly-band') lean = 11;
     if (gear === 'rear-cable') lean = 8;
     if (mode === 'pulldown') lean = gear === 'lat-cable' ? -13 : -8;
     if (gear === 'row-cable') {
@@ -174,12 +212,12 @@
       lean = -5;
     }
     if (mode === 'pullup') {
-      hip = [0, 90 + 38 * t, 0];
+      hip = [0, 94 + 34 * t, 0];
       lean = -3 - 8 * t;
     }
     if (mode === 'pushup') {
-      hip = [-2 + 2 * t, 15 + 23 * t, 0];
-      lean = mix(82, 64, t);
+      lean = mix(84, 66, t);
+      hip = [-78+79*sin(lean), 9+79*cos(lean), 0];
     }
     if (mode === 'legpress') {
       hip = [-26, 36, 0];
@@ -187,7 +225,7 @@
     }
     if (mode === 'squat') {
       if (gear === 'hack') {
-        hip = [-21 + 21 * t, 94 - 42 * t, 0];
+        hip = [-21 + 21 * t, 86 - 34 * t, 0];
         lean = -23;
       } else {
         hip = [-16 * t, 91 - 42 * t, 0];
@@ -244,7 +282,7 @@
       if (seated || gear === 'triceps-db') ankle = [38, 7, side * 15];
       if (supine) ankle = [33, 7, side * 24];
       if (gear === 'row-cable') ankle = [72, 12, side * 15];
-      if (gear === 'fly-cable') ankle = [side * 17, 7, side * 14];
+      if (gear === 'fly-cable' || gear === 'fly-band') ankle = [side * 17, 7, side * 14];
       if (gear === 'row-db' && side < 0) {
         K = [-1, 45, -14];
         ankle = [-39, 45, -16];
@@ -259,7 +297,7 @@
         ankle = [-78, 9, side * 10];
         K = add(ankle, mul(sub(H, ankle), 0.49));
       }
-      if (mode === 'legpress') ankle = [18 + 28 * t, 64 + 27 * t, side * 15];
+      if (mode === 'legpress') ankle = [18 + 24 * t, 64 + 22 * t, side * 15];
       if (gear === 'hack') ankle = [17, 12, side * 15];
       if (mode === 'bridge') ankle = [48, 7, side * 13];
       if (mode === 'calf')
@@ -298,19 +336,29 @@
         W = point(E, b, 27, lowerPlane, side);
       };
       const reach = (w, hint) => {
-        W = w;
+        const delta=sub(w,S), d=length(delta);
+        W = d>56 ? add(S,mul(delta,56/d)) : w;
         E = joint(S, W, 29, 27, hint);
       };
       if (mode === 'press') {
         reach(add(S, [mix(8, 53, t), mix(-4, 0, t), side * mix(15, 6, t)]), [-1, -0.65, side * 0.85]);
       } else if (mode === 'bench') {
-        reach(add(S, [mix(11, 1, t), mix(10, 54, t), side * (gear === 'db' ? mix(20, 3, t) : 17)]), [
+        reach(add(S, [mix(11, 1, t), mix(10, 53, t), side * (gear === 'db' ? mix(20, 3, t) : 17)]), [
           0.35,
           -0.85,
           side
         ]);
       } else if (mode === 'fly') {
         if (gear === 'fly-db') dirs(mix(87, 164, t), 85, mix(106, 180, t), 92);
+        else if (config[6]) {
+          const variant = config[6].position;
+          if (variant === 'single' && side < 0) dirs(8, 10, 14, 8);
+          else {
+            const elevation = variant === 'low' ? mix(53,94,t) : variant === 'high' ? mix(99,65,t) : 83;
+            const sweep = mix(82, -6, t);
+            dirs(elevation, sweep, elevation + 5, sweep - 24);
+          }
+        }
         else dirs(83, mix(89, 6, t), 90, mix(55, -32, t));
       } else if (mode === 'reverse') dirs(84, mix(7, 101, t), 93, mix(-29, 76, t));
       else if (mode === 'pulldown') {
@@ -347,7 +395,7 @@
         const a = mix(10, 84, armT);
         if (gear === 'raise-lever') {
           E = point(S, a, 29, 85, side);
-          W = add(E, [25, mix(-6, 1, t), side * 3]);
+          W = add(E, mul(unit([25, mix(-6, 1, t), side * 3]),26));
         } else dirs(a, 79, a + 7, 67);
       } else if (mode === 'curl') {
         const preacher = gear === 'preacher';
@@ -626,15 +674,16 @@
         pin(pivot, 3, col.edge);
       }
     }
-    if (g === 'fly-cable' || g === 'rear-cable') {
+    if (g === 'fly-cable' || g === 'fly-band' || g === 'rear-cable') {
       for (const s of [-1, 1]) {
-        const x = g === 'fly-cable' ? -24 : 38,
+        if (config[6]?.position === 'single' && s < 0) continue;
+        const x = g === 'rear-cable' ? 38 : -24,
           z = s * 72,
-          h = 132;
-        stack(x, z, 149);
+          h = config[6]?.position === 'low' ? 13 : config[6]?.position === 'high' ? 154 : 132;
+        if (g !== 'fly-band') stack(x, z, Math.max(149,h+4));
         pin([x, h, z], 2.6, '#253240', col.edge);
         const arm = g === 'rear-cable' ? limbs[-s] : limbs[s];
-        line([x, h, z], arm.W, 1.2, col.cable);
+        line([x, h, z], arm.W, g === 'fly-band' ? 1.8 : 1.2, g === 'fly-band' ? '#628071' : col.cable);
       }
     }
     if (g === 'lat-cable' || g === 'lat-lever') {
@@ -836,6 +885,9 @@
     const yaw = config[2],
       pitch = config[3];
     const facing = b.forward[0] * sin(yaw) * cos(pitch) + b.forward[1] * sin(pitch);
+    const camera = [sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)];
+    const chestNormal = unit(sub(camera, mul(b.spine, dot(camera, b.spine))));
+    const farArmDepth = [far.S, far.E, far.W].map((pt) => dot(sub(pt, b.shoulder), chestNormal) - 4);
     const axis = sub(h, s),
       across = sub(p.project(far.S), p.project(near.S));
     const det = across[0] * axis[1] - across[1] * axis[0];
@@ -850,6 +902,7 @@
         head,
         near: limb(near),
         far: limb(far),
+        farArmDepth,
         scale: 45,
         facing,
         shear,
@@ -914,15 +967,22 @@
         'over-lever'
       ].includes(g)
     )
-      for (const o of [l, r]) p.line(add(o.W, [0, -2.8, 0]), add(o.W, [0, 2.8, 0]), 2.3, col.load);
+      for (const o of conf[6]?.position === 'single' ? [r] : [l, r]) p.line(add(o.W, [0, -2.8, 0]), add(o.W, [0, 2.8, 0]), 2.3, col.load);
     if (g === 'raise-cable') p.line(add(r.W, [-2, 0, 0]), add(r.W, [2, 0, 0]), 2.4, col.load);
     if (g === 'quad-cable' || g === 'ham-cable')
       p.line(add(r.A, [0, 2, -2]), add(r.A, [0, 4, 2]), 3.4, col.load);
   }
-  function frame(config, progress, returning = false, female = false) {
-    if (config[0] === 'library') return movement.frame(config[6], progress, returning, female);
-    const p = painter(config),
-      b = artist(config, progress);
+  function poseAt(id, progress, returning = false) {
+    if (!hasKey(exercises, id) || !Number.isFinite(progress)) return null;
+    const config = exercises[id],
+      phase = Math.max(0, Math.min(1, progress));
+    return config[0] === 'library' ? movement.posed(config[6], phase, returning) : artist(config, phase);
+  }
+  function frame(id, progress, returning = false, female = false) {
+    const config = exercises[id],
+      b = poseAt(id, progress, returning);
+    if (config[0] === 'library') return movement.draw(config[6], b, female);
+    const p = painter(config);
     p.angle = config[2];
     structures(p, config, b);
     const foot = b.limbs[1].F;
@@ -941,7 +1001,7 @@
     if (exercises[id][0] === 'library') return '3 -9 176 155';
     if (boxes.has(id)) return boxes.get(id);
     const pts = [];
-    for (const phase of [0, 0.25, 0.5, 0.75, 1]) pts.push(...frame(exercises[id], phase).extent);
+    for (const phase of [0, 0.25, 0.5, 0.75, 1]) pts.push(...frame(id, phase).extent);
     const left = Math.min(...pts.map((p) => p[0])) - 8,
       right = Math.max(...pts.map((p) => p[0])) + 8;
     const top = Math.min(...pts.map((p) => p[1])) - 8,
@@ -1018,7 +1078,7 @@
             : L.t("Ukośnie");
     const title = state?.exercises?.find((e) => e.id === key);
     const name = root.ExerciseAtlas?.name?.(state, title || key) || title?.name || key;
-    return `<section class="panel dm-card" data-demo-card="${key}" data-demo-sex="${female ? 'female' : 'male'}"><header class="dm-heading"><h2>${L.t("Demonstracja ruchu")}</h2><span>${camera}</span></header><div class="dm-stage"><svg class="dm-scene" role="img" aria-label="${escape(name)} ${L.t("— demonstracja ruchu")}" viewBox="${viewBox(key)}" style="${colors(muscles)}"><g data-demo-frame>${frame(cfg, 0, false, female).drawing}</g></svg></div><div class="dm-tools"><button class="dm-play" type="button" data-demo-action="play" aria-pressed="false" aria-label="${L.t("Odtwórz animację")}">${playIcon}<span>${L.t("Odtwórz")}</span></button><input data-demo-seek type="range" min="0" max="100" value="0" step="1" aria-label="${L.t("Przebieg powtórzenia")}" aria-valuetext="${escape(cfg[4])}"><button class="dm-speed" type="button" data-demo-action="speed" aria-label="${L.t("Zmień tempo animacji, obecnie 1×")}">1×</button></div><div class="dm-phases"><button type="button" data-demo-action="start" aria-pressed="true"><i aria-hidden="true"></i>${escape(cfg[4])}</button><button type="button" data-demo-action="end" aria-pressed="false"><i aria-hidden="true"></i>${escape(cfg[5])}</button></div>${legend(muscles)}</section>`;
+    return `<section class="panel dm-card" data-demo-card="${key}" data-demo-sex="${female ? 'female' : 'male'}"><header class="dm-heading"><h2>${L.t("Demonstracja ruchu")}</h2><span>${camera}</span></header><div class="dm-stage"><svg class="dm-scene" role="img" aria-label="${escape(name)} ${L.t("— demonstracja ruchu")}" viewBox="${viewBox(key)}" style="${colors(muscles)}"><g data-demo-frame>${frame(key, 0, false, female).drawing}</g></svg></div><div class="dm-tools"><button class="dm-play" type="button" data-demo-action="play" aria-pressed="false" aria-label="${L.t("Odtwórz animację")}">${playIcon}<span>${L.t("Odtwórz")}</span></button><input data-demo-seek type="range" min="0" max="100" value="0" step="1" aria-label="${L.t("Przebieg powtórzenia")}" aria-valuetext="${escape(cfg[4])}"><button class="dm-speed" type="button" data-demo-action="speed" aria-label="${L.t("Zmień tempo animacji, obecnie 1×")}">1×</button></div><div class="dm-phases"><button type="button" data-demo-action="start" aria-pressed="true"><i aria-hidden="true"></i>${escape(cfg[4])}</button><button type="button" data-demo-action="end" aria-pressed="false"><i aria-hidden="true"></i>${escape(cfg[5])}</button></div>${legend(muscles)}</section>`;
   }
   const players = new WeakMap();
   let activeCard = null;
@@ -1042,7 +1102,7 @@
   function draw(card, data) {
     const cfg = exercises[card.dataset.demoCard];
     const phase = (1 - Math.cos(2 * Math.PI * data.fraction)) / 2;
-    card.querySelector('[data-demo-frame]').innerHTML = frame(cfg, phase, data.fraction > 0.5, card.dataset.demoSex === 'female').drawing;
+    card.querySelector('[data-demo-frame]').innerHTML = frame(card.dataset.demoCard, phase, data.fraction > 0.5, card.dataset.demoSex === 'female').drawing;
     const seek = card.querySelector('[data-demo-seek]');
     seek.value = String(Math.round(data.fraction * 100));
     const label =
@@ -1108,17 +1168,17 @@
     });
   }
   const api = {
-    ids,
+    ids, poseAt,
     has: (state, id) => !!resolve(state, id),
     render,
     thumbnail(state, id) {
       const key = resolve(state, id);
       if (!key) return '';
-      return `<svg aria-hidden="true" focusable="false" viewBox="${viewBox(key)}" style="${colors(profile(state,id,key))}">${frame(exercises[key], 0.45, false, state.sex==='female').drawing}</svg>`;
+      return `<svg aria-hidden="true" focusable="false" viewBox="${viewBox(key)}" style="${colors(profile(state,id,key))}">${frame(key, 0.45, false, state.sex==='female').drawing}</svg>`;
     },
     frameAt(id, phase) {
       if (!hasKey(exercises, id) || !Number.isFinite(phase)) return null;
-      return frame(exercises[id], Math.max(0, Math.min(1, phase))).drawing;
+      return frame(id, phase).drawing;
     }
   };
   root.ExerciseDemos = api;
