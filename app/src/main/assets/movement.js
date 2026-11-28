@@ -18,7 +18,7 @@
   const frontView = (ex) =>
     ['raise', 'rear', 'face', 'abduct', 'adduct', 'twist', 'pallof'].includes(ex.family) ||
     (ex.family === 'fly' && ex.gear !== 'db');
-  function frame(ex, fraction, returning = false, female = false) {
+  function guide(ex, fraction, returning) {
     const f = ex.family,
       pos = ex.position,
       gear = ex.gear;
@@ -133,8 +133,8 @@
       s = [80, base + slope];
       k = [136, base + 8];
       a = [137, 138];
-      e = at(shift(s, -15, 12), shift(s, -1, -23));
-      w = at(shift(s, -16, -12), shift(s, -1, -46));
+      e = at(shift(s, 11, 12), shift(s, 1, -22));
+      w = at(shift(s, 10, -10), shift(s, 0, -43));
       support = pos === 'floor' ? 'mat' : 'bench';
       if (pos === 'larsen') {
         k = [141, 91];
@@ -142,8 +142,8 @@
       }
       if (pos === 'spoto') {
         const press = Math.max(0, (t - 0.18) / 0.82);
-        e = blend(shift(s, -15, 8), shift(s, -1, -23), press);
-        w = blend(shift(s, -16, -16), shift(s, -1, -46), press);
+        e = blend(shift(s, 11, 8), shift(s, 1, -22), press);
+        w = blend(shift(s, 10, -14), shift(s, 0, -43), press);
       }
       if (f === 'skull') {
         e = shift(s, -4, -21);
@@ -165,7 +165,7 @@
       s = at([60, (pull ? 90 : 112) - offset], [62, (pull ? 64 : 90) - offset]);
       h = at([101, (pull ? 112 : 119) - offset / 2], [102, (pull ? 89 : 109) - offset / 2]);
       k = blend(h, a, 0.52);
-      e = at([43, pull ? 70 : 119], [59, pull ? 78 : 111]);
+      e = pull ? at([62, 72], [79, 71]) : at(shift(w, 20, -4), shift(w, 2, -22));
       if (pos === 'knees') {
         k = [126, 133];
         a = [150, 121];
@@ -340,7 +340,6 @@
           h = at([86, 96], [76, 115]);
           e = at([58, 110], [34, 120]);
           w = at([56, 130], [20, 130]);
-          scene += dot(w, 8, load);
         } else {
           k = at([90, 130], [117, 98]);
           a = f === 'glutekick' ? at([112, 132], [119, 76]) : at([113, 132], [144, 100]);
@@ -376,14 +375,13 @@
           k = [97, 82];
           a = at([116, 63], [121, 60]);
         }
-        scene += pad([51, 72], [69, 107]) + pad(shift(a, -5, -7), shift(a, 6, 8));
+        scene += pad([51, 72], [69, 107]);
       } else if (f === 'quad' || (f === 'ham' && pos.includes('seat'))) {
         h = [79, 91];
         s = [77, 56];
         k = [105, 93];
         a = f === 'quad' ? at([106, 127], [136, 96]) : at([136, 96], [99, 124]);
         support = 'seat';
-        scene += dot(shift(a, 1, -3), 5, metal);
       } else if (f === 'ham' && pos === 'prone') {
         h = [88, 100];
         s = [57, 99];
@@ -470,7 +468,7 @@
       if (['curl', 'hammer'].includes(f)) {
         e = shift(s, pos === 'preacher' || pos === 'concentration' ? 14 : pos === 'behind' ? -9 : 1, 22);
         w = at(shift(e, 5, 21), shift(e, 13, -16));
-        if (pos === 'preacher') scene += pad(shift(e, -12, -10), shift(e, 6, 3));
+
         if (pos === 'high') {
           e = shift(s, 24, 0);
           w = at(shift(e, 20, -3), shift(e, -4, -19));
@@ -537,12 +535,6 @@
       if (['wrist', 'wristext', 'roller'].includes(f)) {
         e = shift(s, 3, 24);
         w = shift(e, 24, 3);
-        const tip = shift(w, 10, f === 'wristext' ? lerp(4, -6, t) : lerp(6, -4, t));
-        scene += line(w, tip, joint, 3);
-        w = tip;
-        if (f === 'roller') {
-          scene += line(w, shift(w, 0, 42 - 25 * t), metal, 1) + dot(shift(w, 0, 42 - 25 * t), 6, load);
-        }
       }
       if (f === 'twist' || f === 'pallof') {
         const down = pos === 'low' ? 14 : pos === 'high' ? -11 : 5;
@@ -571,35 +563,6 @@
     if (!backA) backA = shift(a, front ? -17 : -7, 0);
     if (!backE) backE = single ? shift(s, -4, 21) : front ? mirror(e) : shift(e, -6, -1);
     if (!backW) backW = single ? shift(s, -5, 39) : front ? mirror(w) : shift(w, -6, -1);
-    if (support === 'seat')
-      scene += pad(shift(h, -12, 5), shift(h, 16, 5)) + line(shift(h, 2, 7), [h[0] + 2, 138], metal);
-    if (support === 'bench')
-      scene += pad(shift(s, -11, 6), shift(h, 9, 5)) + line(shift(h, 4, 6), [h[0] + 4, 138], metal);
-    if (support === 'mat') scene += pad([35, 138], [155, 138]);
-    if (gear === 'smith')
-      scene +=
-        line([w[0] - 5, 8], [w[0] - 5, 137], metal, 2) + line([w[0] + 5, 8], [w[0] + 5, 137], metal, 2);
-    const ankleLoad = ['quad', 'ham', 'glutekick', 'abduct', 'adduct'].includes(f);
-    const contact = ankleLoad ? a : w;
-    if (gear === 'cable' || gear === 'band') {
-      if (!anchor)
-        anchor =
-          gear === 'band' && ['pushup', 'curl', 'overhead', 'raise', 'shrug', 'hinge'].includes(f)
-            ? a
-            : [
-                pos === 'behind' || f === 'glutekick' ? 39 : 160,
-                ['face', 'pressdown', 'pulldown', 'pullover', 'crunch'].includes(f) || pos === 'high'
-                  ? 26
-                  : pos === 'standing' && ['pallof', 'fly', 'twist'].includes(f)
-                    ? 67
-                    : 131
-              ];
-      if (gear === 'cable')
-        scene += line([anchor[0]-5,18],[anchor[0]-5,138],metal,2.5) + line([anchor[0]+5,18],[anchor[0]+5,138],metal,2.5) +
-          pad([anchor[0]-5,18],[anchor[0]+5,18]) + pad([anchor[0]-8,138],[anchor[0]+8,138]) +
-          '<rect x="'+(anchor[0]-3.5)+'" y="'+fmt(114-6*t)+'" width="7" height="21" rx="1" fill="#393a36"/>'+dot(anchor,2.5,metal);
-      scene += line(anchor, contact, gear === 'band' ? '#9dcba2' : metal, gear === 'band' ? 2.4 : 1.3);
-    }
     const head = headPosition || shift(s, (s[0] - h[0]) * 0.23, (s[1] - h[1]) * 0.25 - 1);
     const scale = 37;
     const dx = h[0] - s[0],
@@ -624,28 +587,212 @@
         'pullup',
         'pulldown'
       ].includes(f) || pos === 'prone';
-    const foot = (ankle, other) => shift(ankle, front ? (other ? -5 : 5) : 8, front ? 5 : 2);
-    let drawing =
-      scene +
-      line([16, 139], [170, 139], '#cdcec9', 0.75) +
-      anatomy.figure({
-        s,
-        h,
-        head,
-        scale,
-        facing: (rear ? -1 : 1) * (front ? 0.96 : 0.45),
-        female,
-        near: { s: offset(s, armSpan), h: offset(h, hipSpan), e, w, k, a, f: foot(a, false) },
-        far: {
-          s: offset(s, -armSpan),
-          h: offset(h, -hipSpan),
-          e: backE,
-          w: backW,
-          k: backK,
-          a: backA,
-          f: foot(backA, true)
+    const limb = (side, elbow, wrist, knee, ankle) => ({
+      s: offset(s, side * armSpan),
+      e: elbow,
+      w: wrist,
+      h: offset(h, side * hipSpan),
+      k: knee,
+      a: ankle
+    });
+    const near = limb(1, e, w, k, a),
+      far = limb(-1, backE, backW, backK, backA);
+    if (ex.pattern === 'dragon-flag') {
+      // These leg angles are authored directly about the hip, including the tucked return.
+      for (const leg of [near, far]) {
+        const delta = [leg.h[0] - h[0], leg.h[1] - h[1]];
+        if (leg === far && pos !== 'one-leg') {
+          leg.k = k;
+          leg.a = a;
         }
-      });
+        leg.k = shift(leg.k, ...delta);
+        leg.a = shift(leg.a, ...delta);
+      }
+    }
+    return {
+      s,
+      h,
+      head,
+      near,
+      far,
+      scale,
+      facing: (rear ? -1 : 1) * (front ? 0.96 : 0.45),
+      scene,
+      anchor,
+      support,
+      handLoad,
+      t,
+      single
+    };
+  }
+  const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const direction = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const move = (p, angle, length) => shift(p, length * Math.cos(angle), length * Math.sin(angle));
+  const references = new WeakMap();
+
+  function chain(ex, samples, side, leg) {
+    const [base, joint, tip] = leg ? ['h', 'k', 'a'] : ['s', 'e', 'w'];
+    const { family } = ex;
+    const anchored = leg
+      ? !['ham', 'quad', 'legraise', 'floorraise', 'vup', 'abduct', 'adduct', 'glutekick'].includes(family)
+      : [
+          'bench',
+          'larsen',
+          'row',
+          'pulldown',
+          'overhead',
+          'pushup',
+          'pike',
+          'dip',
+          'pullup',
+          'negative',
+          'scappull',
+          'scappush',
+          'inverted',
+          'climber',
+          'legraise',
+          'reach',
+          'glutekick'
+        ].includes(family);
+    const guides = samples.map((p) => p[side]);
+    const first = guides[0],
+      last = guides.at(-1);
+    const reaches = guides.map((p) => distance(p[base], p[tip]));
+    const upper = Math.max(
+      leg ? 18 : 11,
+      (distance(first[base], first[joint]) + distance(last[base], last[joint])) / 2
+    );
+    const lower = Math.max(
+      leg ? 18 : 11,
+      (distance(first[joint], first[tip]) + distance(last[joint], last[tip])) / 2
+    );
+    const span = anchored ? Math.max(upper + lower, Math.max(...reaches) + 0.025) : upper + lower;
+    const minReach = Math.min(...reaches) * 0.8;
+    const difference = anchored ? Math.max(-minReach, Math.min(minReach, upper - lower)) : upper - lower;
+    const angles = guides.map((p) => wrap(direction(p[joint], p[tip]) - direction(p[base], p[joint])));
+    const bend = Math.sign(angles.reduce((best, a) => (Math.abs(a) > Math.abs(best) ? a : best), 0)) || 1;
+    return {
+      base,
+      joint,
+      tip,
+      anchored,
+      upper: (span + difference) / 2,
+      lower: (span - difference) / 2,
+      bend,
+      start: direction(first[base], first[joint]),
+      end: direction(last[base], last[joint]),
+      flexStart: Math.abs(angles[0]),
+      flexEnd: Math.abs(angles.at(-1))
+    };
+  }
+
+  function solve(limb, bone, t) {
+    const { base, joint, tip, upper, lower, bend } = bone;
+    const origin = limb[base];
+    if (!bone.anchored) {
+      const angle = bone.start + wrap(bone.end - bone.start) * t;
+      const flex = Math.min(Math.PI * 0.91, lerp(bone.flexStart, bone.flexEnd, t));
+      limb[joint] = move(origin, angle, upper);
+      limb[tip] = move(limb[joint], angle + bend * flex, lower);
+      return;
+    }
+    // The hand or foot stays on its support. The elbow or knee always folds to the same side.
+    const target = limb[tip],
+      reach = distance(origin, target);
+    const d = Math.max(Math.abs(upper - lower) + 0.001, Math.min(upper + lower - 0.001, reach));
+    const angle = reach > 0.001 ? direction(origin, target) : bone.start;
+    const cosine = (upper * upper + d * d - lower * lower) / (2 * upper * d);
+    const offset = Math.acos(Math.min(1, Math.max(-1, cosine)));
+    limb[joint] = move(origin, angle - bend * offset, upper);
+    if (Math.abs(d - reach) > 0.00001) limb[tip] = move(origin, angle, d);
+  }
+
+  function posed(ex, fraction, returning = false) {
+    const pose = guide(ex, fraction, returning);
+    if (!references.has(ex)) {
+      const samples = [0, 0.25, 0.5, 0.75, 1].map((t) => guide(ex, t, false));
+      const refs = {};
+      for (const side of ['near', 'far'])
+        refs[side] = [chain(ex, samples, side, false), chain(ex, samples, side, true)];
+      references.set(ex, refs);
+    }
+    const refs = references.get(ex),
+      front = frontView(ex);
+    for (const side of ['near', 'far']) {
+      const limb = pose[side],
+        [arm, leg] = refs[side];
+      solve(limb, arm, pose.t);
+      if (ex.pattern !== 'dragon-flag') solve(limb, leg, pose.t);
+      const freeFoot =
+        ex.pattern === 'dragon-flag' ||
+        ['ham', 'quad', 'floorraise', 'vup', 'legraise', 'glutekick'].includes(ex.family);
+      const shin = direction(limb.k, limb.a);
+      limb.f = freeFoot
+        ? move(limb.a, shin - Math.PI * 0.44, 8)
+        : shift(limb.a, front ? (side === 'far' ? -5 : 5) : 8, front ? 5 : 2);
+      if (['wrist', 'wristext', 'roller'].includes(ex.family)) {
+        const angle = direction(limb.e, limb.w);
+        const tilt = ex.family === 'wristext' ? lerp(0.48, -0.6, pose.t) : lerp(0.6, -0.48, pose.t);
+        limb.palm = move(limb.w, angle + tilt, 7);
+      }
+    }
+    return pose;
+  }
+  function draw(ex, pose, female) {
+    const { family: f, position: pos, gear } = ex;
+
+    const { near, far, h, s, t, support, handLoad, single } = pose;
+    const { a, k, e } = near,
+      w = near.palm || near.w,
+      backW = far.palm || far.w;
+    let { scene, anchor } = pose;
+    if (f === 'roller') {
+      const suspended = shift(w, 0, 42 - 25 * t);
+      scene += line(w, suspended, metal, 1) + dot(suspended, 6, load);
+    }
+    if (pos === 'roll' && f === 'reach') scene += dot(w, 8, load);
+    if (f === 'legpress' || pos === 'legpress') scene += pad(shift(a, -5, -7), shift(a, 6, 8));
+    if (f === 'quad' || (f === 'ham' && pos.includes('seat'))) scene += dot(shift(a, 1, -3), 5, metal);
+    if (pos === 'preacher') scene += pad(shift(e, -12, -10), shift(e, 6, 3));
+    if (support === 'seat')
+      scene += pad(shift(h, -12, 5), shift(h, 16, 5)) + line(shift(h, 2, 7), [h[0] + 2, 138], metal);
+    if (support === 'bench')
+      scene += pad(shift(s, -11, 6), shift(h, 9, 5)) + line(shift(h, 4, 6), [h[0] + 4, 138], metal);
+    if (support === 'mat') scene += pad([35, 138], [155, 138]);
+    if (gear === 'smith')
+      scene +=
+        line([w[0] - 5, 8], [w[0] - 5, 137], metal, 2) + line([w[0] + 5, 8], [w[0] + 5, 137], metal, 2);
+    const ankleLoad = ['quad', 'ham', 'glutekick', 'abduct', 'adduct'].includes(f);
+    const contact = ankleLoad ? a : w;
+    if (gear === 'cable' || gear === 'band') {
+      if (!anchor)
+        anchor =
+          gear === 'band' && ['pushup', 'curl', 'overhead', 'raise', 'shrug', 'hinge'].includes(f)
+            ? a
+            : [
+                pos === 'behind' || f === 'glutekick' ? 39 : 160,
+                ['face', 'pressdown', 'pulldown', 'pullover', 'crunch'].includes(f) || pos === 'high'
+                  ? 26
+                  : pos === 'standing' && ['pallof', 'fly', 'twist'].includes(f)
+                    ? 67
+                    : 131
+              ];
+      if (gear === 'cable')
+        scene +=
+          line([anchor[0] - 5, 18], [anchor[0] - 5, 138], metal, 2.5) +
+          line([anchor[0] + 5, 18], [anchor[0] + 5, 138], metal, 2.5) +
+          pad([anchor[0] - 5, 18], [anchor[0] + 5, 18]) +
+          pad([anchor[0] - 8, 138], [anchor[0] + 8, 138]) +
+          '<rect x="' +
+          (anchor[0] - 3.5) +
+          '" y="' +
+          fmt(114 - 6 * t) +
+          '" width="7" height="21" rx="1" fill="#393a36"/>' +
+          dot(anchor, 2.5, metal);
+      scene += line(anchor, contact, gear === 'band' ? '#9dcba2' : metal, gear === 'band' ? 2.4 : 1.3);
+    }
+    let drawing = scene + line([16, 139], [170, 139], '#cdcec9', 0.75) + anatomy.figure({ ...pose, female });
     if (gear === 'landmine') drawing += line([161, 137], w, metal, 3) + dot(w, 5, load);
     if (gear === 'plate') drawing += dot(f === 'pullup' || f === 'dip' ? shift(h, 0, 13) : w, 6, load);
     if (gear === 'kb') drawing += line(w, shift(w, 0, 5), load, 2) + dot(shift(w, 0, 8), 5, load);
@@ -669,7 +816,7 @@
       ]
     };
   }
-  const api = { frame, frontView };
+  const api = { frontView, posed, draw, frame: (ex,t,returning=false,female=false) => draw(ex,posed(ex,t,returning),female) };
   root.ExerciseMovement = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);

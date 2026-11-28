@@ -138,7 +138,7 @@
       .join('');
   }
   const num = (n) => Number(n.toFixed(3));
-  function place(piece, a, b, width, from, to, flip = false, shear = 0) {
+  function place(piece, a, b, width, from, to, flip = false, shear = 0, depth) {
     const dx = b[0] - a[0],
       dy = b[1] - a[1],
       len = Math.hypot(dx, dy);
@@ -158,25 +158,57 @@
       a[0] + center * dx - (x + ux * span) / 2,
       a[1] + center * dy - (y + uy * span) / 2
     ];
-    return '<use href="#dm-part-' + piece + '" transform="matrix(' + matrix.map(num).join(' ') + ')"/>';
+    const transform = 'transform="matrix(' + matrix.map(num).join(' ') + ')"';
+    if (depth) {
+      const at = (t) => depth[0] + t * (depth[1] - depth[0]);
+      const start = at(from), end = at(to);
+      if (Math.max(start, end) <= 0) return '';
+      if (Math.min(start, end) < 0) {
+        // Reveal just the length that has crossed in front of the torso.
+        const cross = 100 * start / (start - end);
+        const top = start < 0 ? cross : 0;
+        const height = start < 0 ? 100 - cross : cross;
+        return `<g ${transform}><svg x="0" y="${num(top)}" width="100" height="${num(height)}" viewBox="0 ${num(top)} 100 ${num(height)}" overflow="hidden"><use href="#dm-part-${piece}"/></svg></g>`;
+      }
+    }
+    return `<use href="#dm-part-${piece}" ${transform}/>`;
   }
-  function figure({ s, h, head, near, far, scale, facing, shear = 0, flipHead = false, female = false }) {
+  function figure({ s, h, head, near, far, farArmDepth, scale, facing, shear = 0, flipHead = false, female = false }) {
     const rear = facing < 0,
       suffix = female ? '-f' : '';
     const size = scale * (female ? 0.92 : 1);
+    function jointSurface(point, radius) {
+      return (
+        '<circle cx="' +
+        num(point[0]) +
+        '" cy="' +
+        num(point[1]) +
+        '" r="' +
+        num(radius) +
+        '" fill="url(#dm-silver)"/>'
+      );
+    }
     function leg(o, flip) {
       return (
+        jointSurface(o.k, size * 0.103) +
+        jointSurface(o.a, size * 0.061) +
         place(rear ? 'calf' : 'shin', o.k, o.a, size * 0.225, -0.08, 1.015, flip) +
         place(rear ? 'thigh-back' : 'thigh', o.h, o.k, size * 0.39, -0.07, 1.065, flip) +
         place('shorts', o.h, o.k, size * 0.405, -0.08, 0.28, flip) +
         place('foot', o.a, o.f, size * 0.15, -0.28, 1.06, flip)
       );
     }
-    function arm(o, flip) {
+    function arm(o, flip, depth) {
+      const upper = depth?.slice(0, 2);
+      const fore = depth?.slice(1);
       return (
-        place(rear ? 'fore-back' : 'fore', o.e, o.w, size * 0.178, -0.085, 0.97, flip) +
-        place(rear ? 'arm-back' : 'arm', o.s, o.e, size * 0.267, -0.19, 1.055, flip) +
-        place('hand', o.e, o.w, size * 0.139, 0.9, 1.14, flip)
+        ((!depth || depth[1] > 0) ? jointSurface(o.e, size * 0.08) : '') +
+        ((!depth || depth[2] > 0) ? jointSurface(o.w, size * 0.046) : '') +
+        place(rear ? 'fore-back' : 'fore', o.e, o.w, size * 0.178, -0.085, 1.02, flip, 0, fore) +
+        place(rear ? 'arm-back' : 'arm', o.s, o.e, size * 0.267, -0.19, 1.055, flip, 0, upper) +
+        (o.palm
+          ? place('hand', o.w, o.palm, size * 0.139, -0.15, 1.08, flip)
+          : place('hand', o.e, o.w, size * 0.139, 0.9, 1.14, flip, 0, fore))
       );
     }
     const torsoWidth = scale * (0.57 + 0.26 * Math.min(1, Math.abs(facing)));
@@ -194,6 +226,7 @@
         0.96,
         flipHead
       ) +
+      (farArmDepth ? arm(far, true, farArmDepth) : '') +
       arm(near, false)
     );
   }

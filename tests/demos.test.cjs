@@ -46,6 +46,16 @@ test('all catalogue entries have animated finite geometry, stable framing and ma
   }
 });
 
+test('the far forearm comes into view as the cable handles cross in front of the chest', () => {
+  function foreground(phase) {
+    return demos.frameAt('atlas-low-fly', phase).split('href="#dm-part-head"')[1];
+  }
+  const forearms = (frame) => [...frame.matchAll(/href="#dm-part-fore"/g)].length;
+  assert.equal(forearms(foreground(0)), 1);
+  assert.equal(forearms(foreground(0.5)), 2);
+  assert.match(foreground(0.5), /overflow="hidden"><use href="#dm-part-fore"/);
+});
+
 test('own exercises use an explicit known model and ignore pattern-only matches', () => {
   const state = model.createState();
   const own = { id: 'own', name: 'Moje', pattern: 'horizontal-press', techniqueId: 'bench-press' };
@@ -161,4 +171,63 @@ test('Dragon Flag progressions use distinct legs and a tucked reset for the nega
   assert.equal(full, render('negative-dragon-flag', false));
   assert.notEqual(full, render('negative-dragon-flag', true));
   assert.equal(full, render('dragon-flag', true));
+});
+
+test('both arms and legs keep their segment lengths through a complete catalogue repetition', () => {
+  const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  for (const id of demos.ids) {
+    const lengths = new Map(),
+      previous = new Map();
+    for (let step = 0; step <= 96; step++) {
+      const phase = (1 - Math.cos((step * Math.PI) / 48)) / 2;
+      const pose = demos.poseAt(id, phase, step > 48);
+      for (const side of ['near', 'far']) {
+        const limb = pose.limbs ? pose.limbs[side === 'near' ? 1 : -1] : pose[side];
+        for (const [from, to] of [
+          ['s', 'e'],
+          ['e', 'w'],
+          ['h', 'k'],
+          ['k', 'a']
+        ]) {
+          const joint = limb[to] || limb[to.toUpperCase()];
+          const length = distance(limb[from] || limb[from.toUpperCase()], joint);
+          const key = side + to;
+          if (step === 0) lengths.set(key, length);
+          assert.ok(
+            length > 0 && Math.abs(length - lengths.get(key)) < 0.002,
+            id + ' changed ' + key + ' length'
+          );
+          if (step > 0)
+            assert.ok(distance(joint, previous.get(key)) < length * 0.48, id + ' jumped at ' + key);
+          previous.set(key, joint);
+        }
+      }
+    }
+  }
+});
+
+test('supported limbs keep contact and wrist curls rotate the hand around the wrist', () => {
+  const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  for (const [id, key] of [
+    ['pull-up', 'W'],
+    ['hack-squat', 'A'],
+    ['atlas-incline-pushup', 'w'],
+    ['atlas-chest-dip', 'w'],
+    ['atlas-box-squat', 'a']
+  ]) {
+    const first = demos.poseAt(id, 0);
+    for (const t of [0.15, 0.4, 0.6, 0.85, 1]) {
+      const p = demos.poseAt(id, t);
+      for (const side of ['near', 'far']) {
+        const joint = (pose) => (pose.limbs ? pose.limbs[side === 'near' ? 1 : -1] : pose[side])[key];
+        assert.ok(dist(joint(first), joint(p)) < 0.005, id + ' lost support');
+      }
+    }
+  }
+  for (const id of ['atlas-bb-wrist', 'atlas-db-wrist-ext', 'atlas-wrist-roller']) {
+    const first = demos.poseAt(id, 0).near,
+      last = demos.poseAt(id, 1).near;
+    assert.ok(dist(first.w, last.w) < 0.005, id);
+    assert.ok(dist(first.palm, last.palm) > 5, id);
+  }
 });
