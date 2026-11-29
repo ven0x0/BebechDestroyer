@@ -697,12 +697,14 @@
       <div class="tr-sheet-content">${content}<p class="tr-error" aria-live="polite" data-error></p></div></section></div>`;
   }
   function displaySheet(next) {
-    if (!modal && next) lastFocus = document.activeElement;
+    const opening = !modal && !!next;
+    if (opening) lastFocus = document.activeElement;
     if (!next) pendingNavigation = null;
     modal = next;
     const outlet = root.querySelector('[data-sheet-outlet]');
     if (!outlet) return;
     outlet.innerHTML = sheet();
+    if (opening) outlet.firstElementChild.classList.add('sheet-opening');
     const body = root.querySelector('[data-tr-body]');
     if (body) body.inert = !!next;
     if (next) root.querySelector('.tr-dialog')?.focus({ preventScroll: true });
@@ -918,10 +920,11 @@
     }
     w.restUntil = rest > 0 && (next < 0 || next < rowIndex) ? Date.now() + rest * 1000 : 0;
     refresh();
+    root.querySelector('[data-action="toggle-set"]' + rowKeys)?.closest('.tr-set').classList.add('tr-confirmed');
     if (next >= 0)
       root
         .querySelector(`[data-exercise-card="${next}"]`)
-        ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        ?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   function saveSession() {
     const w = active();

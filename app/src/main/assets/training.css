@@ -752,6 +752,17 @@
   border-color: #58ca73;
 }
 .tr-done input { color: white; background: transparent; border-color: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .tr-confirmed { animation: set-confirm 160ms ease-out; }
+  .tr-confirmed .tr-mark path { stroke-dasharray: 28; animation: draw-check 160ms ease-out; }
+}
+@keyframes set-confirm {
+  from { background-color: #11261a; }
+}
+@keyframes draw-check {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
 .tr-card-actions {
   display: flex;
   align-items: center;
