@@ -933,9 +933,8 @@ button {
   z-index: 100;
   left: 50%;
   bottom: 22px;
-  transform: translate(-50%, 15px);
+  transform: translateX(-50%);
   opacity: 0;
-  transition: 0.15s;
   padding: 10px 16px;
   border: 1px solid #5a634c;
   border-radius: 9px;
@@ -949,7 +948,25 @@ button {
 }
 #toast.on {
   opacity: 1;
-  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #toast { transition: opacity 140ms ease-out; }
+  .sheet-opening { animation: sheet-backdrop-in 150ms ease-out; }
+  .sheet-opening > [role="dialog"] { animation: sheet-in 170ms cubic-bezier(.2,.7,.3,1); }
+  :where(.solidbtn, .linebtn, .iconbtn, .tr-btn, .tr-iconbtn, .bottomitem) {
+    transition: scale 90ms ease-out;
+  }
+  :where(.solidbtn, .linebtn, .iconbtn, .tr-btn, .tr-iconbtn, .bottomitem):enabled:active {
+    scale: .98;
+  }
+  .atlas-chevron { transition: transform 140ms ease-out; }
+}
+@keyframes sheet-backdrop-in {
+  from { background-color: transparent; }
+}
+@keyframes sheet-in {
+  from { opacity: .84; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .searchbox {
   margin-bottom: 12px;

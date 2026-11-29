@@ -171,6 +171,7 @@ async function run() {
     await importAndFigureChecks(helpers);
     await groupedMuscleChecks(helpers);
     await anatomicalDemoChecks(helpers);
+    await motionChecks(helpers);
     const exceptions = cdp.events.filter(e => e.method === 'Runtime.exceptionThrown' ||
       e.method === 'Log.entryAdded' && e.params.entry.level === 'error')
     assert.deepEqual(exceptions, [], JSON.stringify(exceptions, null, 2))
@@ -191,6 +192,45 @@ async function run() {
     if (browser.exitCode == null) browser.kill()
     server.close()
   }
+}
+
+async function motionChecks({ cdp, evaluate }) {
+  function interact(diary) {
+    const find = (selector) => document.querySelector(selector);
+    const moving = (selector) => find(selector).getAnimations().length > 0;
+    Rozstaw.restore(diary);
+    find('[data-r="gymsel"]').click();
+    const gymSheet = moving('#overlay .sheet');
+    window.appBack();
+    Rozstaw.startWorkout('upper-a');
+    const screen = moving('[data-tr-body]');
+    Rozstaw.go('workout');
+    const sameScreen = moving('[data-tr-body]');
+    find('[data-action="muscle-summary"]').click();
+    const workoutSheet = moving('.tr-dialog');
+    find('[data-action="close-sheet"]').click();
+    const mark = (i) => find('[data-action="toggle-set"][data-row="0"][data-set="' + i + '"]');
+    for (const i of [0, 1]) {
+      find('[data-input="weight"][data-row="0"][data-set="' + i + '"]').value = '20';
+      mark(i).click();
+    }
+    const tick = (i) => mark(i).querySelector('path').getAnimations().length > 0;
+    const latest = tick(1), previous = tick(0);
+    mark(1).click();
+    return { gymSheet, screen, sameScreen, workoutSheet, latest, previous, undone: tick(1),
+      completed: Rozstaw.state.active.exercises[0].sets[0].done };
+  }
+  for (const preference of ['no-preference', 'reduce']) {
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: preference }]
+    });
+    const enabled = preference === 'no-preference';
+    assert.deepEqual(await evaluate('(' + interact.toString() + ')(' + legacyState + ')'), {
+      gymSheet: enabled, screen: enabled, sameScreen: false, workoutSheet: enabled,
+      latest: enabled, previous: false, undone: false, completed: true
+    }, preference);
+  }
+  await cdp.send('Emulation.setEmulatedMedia', { features: [] });
 }
 
 async function anatomicalDemoChecks({ cdp, evaluate, action, setSize, fits }) {

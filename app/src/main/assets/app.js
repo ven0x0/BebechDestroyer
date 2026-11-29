@@ -73,6 +73,7 @@
     params = {},
     weekOffset = 0,
     toastTimer,
+    screenFade,
     lastFocus = null;
   const trainViews = new Set(['plans', 'plan', 'editPlan', 'workout', 'historyDetail']);
   const titles = {
@@ -121,14 +122,21 @@
   function go(next, data = {}, replace = false) {
     if (window.Training?.beforeNavigate?.(() => go(next, data, replace))) return;
     if (!titles[next]) next = 'home';
+    const changedScreen = view !== next;
     closeSheet();
-    if (!replace && (view !== next || JSON.stringify(params) !== JSON.stringify(data)))
+    if (!replace && (changedScreen || JSON.stringify(params) !== JSON.stringify(data)))
       historyStack.push({ view, params, y: window.scrollY });
+    screenFade?.cancel();
+    screenFade = null;
     window.Training?.unmount?.();
     view = next;
     params = data || {};
     render();
     window.scrollTo(0, 0);
+    if (changedScreen && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      const content = page.querySelector('[data-tr-body]') || page;
+      screenFade = content.animate([{ opacity: 0.78 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+    }
   }
   function appBack() {
     if (!overlay.hidden) {
@@ -158,6 +166,7 @@
     }
   }
   function sheet(title, html) {
+    overlay.classList.toggle('sheet-opening', overlay.hidden);
     if (overlay.hidden) lastFocus = document.activeElement;
     overlay.innerHTML = `<section role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="sheet"><header class="sheetheader"><h2 id="sheet-title">${esc(title)}</h2><button class="iconbtn" data-r="close" aria-label="${L.t("Zamknij")}">${icon('close', 17)}</button></header>${html}</section>`;
     overlay.hidden = false;
